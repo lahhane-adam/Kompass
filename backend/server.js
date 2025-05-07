@@ -1,108 +1,96 @@
-require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const session = require('express-session');
-const PGStore = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
 const axios = require('axios');
+const buildingsRouter = require('./routes/buildings');
+require('dotenv').config();
 
 const app = express();
-const port = process.env.BACKEND_PORT || 3000;
+const PORT = process.env.PORT || 3000;
 
-// Middleware
+// PostgreSQL connection
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  user: process.env.PGUSER,
+  host: process.env.PGHOST,
+  database: process.env.PGDATABASE,
+  password: process.env.PGPASSWORD,
+  port: process.env.PGPORT,
+});
+
 app.use(cors());
 app.use(express.json());
+app.use('/api/buildings', buildingsRouter);
 
-// Database connection
-const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: process.env.DB_PORT,
-});
+// ✅ Health check
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
-// Session store
-const sessionStore = new PGStore({
-  pool: pool,
-  tableName: 'user_sessions',
-  createTableIfMissing: true,
-});
-
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    store: sessionStore,
-    cookie: {
-      secure: process.env.NODE_ENV === 'production',
-      httpOnly: true,
-      sameSite: 'strict',
-      maxAge: 24 * 60 * 60 * 1000,
-    },
-    name: 'campusnav.sid',
-    rolling: true,
-    unset: 'destroy',
-  })
-);
-
-// Routes
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
-
-app.get('/api/buildings', async (_req, res) => {
+// ✅ Original footpath endpoint
+app.get('/api/footpaths', async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT 
-        id, 
-        name, 
-        ST_AsGeoJSON(geom) as geometry,
-        facilities
-      FROM buildings
+    const { rows } = await pool.query(`
+      SELECT highway, ST_AsGeoJSON(way)::json AS geometry
+      FROM planet_osm_line
+      WHERE highway IN ('footway', 'service')
+      LIMIT 1000
     `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Database error' });
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching footpaths:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
+// ✅ NEW: Search buildings by name
+app.get('/api/search', async (req, res) => {
+  const q = req.query.q || '';
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, ST_AsGeoJSON(geom)::json AS geometry
+       FROM buildings
+       WHERE name ILIKE $1
+       ORDER BY name
+       LIMIT 10`,
+      [`%${q}%`]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('Search error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ✅ NEW: Get building by ID
+app.get('/api/buildings/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, ST_AsGeoJSON(geom)::json AS geometry
+       FROM buildings
+       WHERE id = $1`,
+      [id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('Get building by ID error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ✅ NEW: Get OSRM route from point A to B
 app.get('/api/route', async (req, res) => {
-  const { startLon, startLat, endLon, endLat } = req.query;
+  const { from, to } = req.query;
+  if (!from || !to) return res.status(400).json({ error: 'Missing from/to' });
 
   try {
-    const response = await axios.get(
-      `http://osrm:5000/route/v1/foot/${startLon},${startLat};${endLon},${endLat}?overview=full`
-    );
-    
-    res.json({
-      duration: response.data.routes[0].duration,
-      distance: response.data.routes[0].distance,
-      geometry: response.data.routes[0].geometry,
-    });
+    const url = `http://localhost:5000/route/v1/foot/${from};${to}?overview=full&geometries=geojson`;
+    const response = await axios.get(url);
+    res.json(response.data);
   } catch (err) {
-    console.error(err);
+    console.error('Routing error:', err.message);
     res.status(500).json({ error: 'Routing failed' });
   }
 });
 
-app.get('/api/test', async (_req, res) => {
-  try {
-    const result = await pool.query('SELECT * FROM buildings');
-    res.json(result.rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Database error' });
-  }
-});
-
-app.use((err, _req, res, _next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Internal server error' });
-});
-
-app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
-});
+app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
