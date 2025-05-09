@@ -26,16 +26,20 @@ services:
       PGUSER: postgres
       PGPASSWORD: Il0vep0t4t0es
       PGDATABASE: osm
-
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+  
   frontend:
     build:
       context: ./frontend
+      dockerfile: Dockerfile
     container_name: frontend
     ports:
-      - "5173:80"
+      - "80:80"
     depends_on:
       - backend
-
+      
   osrm:
     image: osrm/osrm-backend
     container_name: osrm
@@ -44,6 +48,8 @@ services:
       - ./osm-data:/data
     ports:
       - "5000:5000"
+
+
 
 volumes:
   postgres_data:

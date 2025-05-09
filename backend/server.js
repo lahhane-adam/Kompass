@@ -4,6 +4,10 @@ const { Pool } = require('pg');
 const axios = require('axios');
 const buildingsRouter = require('./routes/buildings');
 require('dotenv').config();
+const cookieParser = require('cookie-parser');
+const authRoutes = require('./routes/auth');
+const smartScheduleRoutes = require('./routes/smartschedules');
+const chatbotRoutes = require('./chatbot');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,8 +23,15 @@ const pool = new Pool({
 });
 
 app.use(cors());
+app.use(cookieParser());
 app.use(express.json());
+
+// ✅ Mount routes
+app.use('/api/auth', authRoutes);
+app.use('/api/schedule', require('./routes/schedule'));
 app.use('/api/buildings', buildingsRouter);
+app.use('/api/smart-schedule', smartScheduleRoutes);
+app.use(chatbotRoutes);
 
 // ✅ Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
@@ -84,7 +95,7 @@ app.get('/api/route', async (req, res) => {
   if (!from || !to) return res.status(400).json({ error: 'Missing from/to' });
 
   try {
-    const url = `http://localhost:5000/route/v1/foot/${from};${to}?overview=full&geometries=geojson`;
+    const url = `http://host.docker.internal:5000/route/v1/foot/${from};${to}?overview=full&geometries=geojson`;
     const response = await axios.get(url);
     res.json(response.data);
   } catch (err) {

@@ -1,14 +1,6 @@
-
 import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-
-function from3857ToWGS84(x, y) {
-  const R = 6378137.0;
-  const lon = (x / R) * (180 / Math.PI);
-  const lat = (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * (180 / Math.PI);
-  return [lat, lon];
-}
 
 function BuildingSearch({ onSelect }) {
   const [query, setQuery] = useState('');
@@ -67,7 +59,7 @@ function App() {
       (pos) => {
         setUserLocation({
           lat: pos.coords.latitude,
-          lon: pos.coords.longitude
+          lon: pos.coords.longitude,
         });
       },
       (err) => console.warn('Geolocation failed:', err),
@@ -77,37 +69,28 @@ function App() {
 
   useEffect(() => {
     const getRoute = async () => {
-      if (!userLocation || !selectedBuilding?.geom) return;
+      if (!userLocation || !selectedBuilding?.geom?.coordinates) return;
 
-      const matches = selectedBuilding.geom.match(/[-\d.]+/g)?.map(Number);
-      if (!matches || matches.length < 6) return;
-
-      const coords = [];
-      for (let i = 1; i < matches.length; i += 2) {
-        coords.push([matches[i], matches[i + 1]]);
-      }
-
-      const [sumX, sumY] = coords.reduce(
-        ([xAcc, yAcc], [x, y]) => [xAcc + x, yAcc + y],
+      const coords = selectedBuilding.geom.coordinates[0];
+      const [sumLon, sumLat] = coords.reduce(
+        ([lonAcc, latAcc], [lon, lat]) => [lonAcc + lon, latAcc + lat],
         [0, 0]
       );
-      const centroidX = sumX / coords.length;
-      const centroidY = sumY / coords.length;
+      const buildingLon = sumLon / coords.length;
+      const buildingLat = sumLat / coords.length;
 
-      const [lat, lon] = from3857ToWGS84(centroidX, centroidY);
-
-      const url = `http://localhost:5000/route/v1/foot/${userLocation.lon},${userLocation.lat};${lon},${lat}?overview=full&geometries=geojson`;
+      const url = `http://localhost:5000/route/v1/foot/${userLocation.lon},${userLocation.lat};${buildingLon},${buildingLat}?overview=full&geometries=geojson`;
 
       try {
         const res = await fetch(url);
         const data = await res.json();
         if (data.code === 'Ok') {
           const route = data.routes[0];
-          setRouteCoords(route.geometry.coordinates.map(([lng, lat]) => [lat, lng]));
           setRouteInfo({
             distance: route.distance,
-            duration: route.duration
+            duration: route.duration,
           });
+          setRouteCoords(route.geometry.coordinates.map(([lon, lat]) => [lat, lon]));
         }
       } catch (err) {
         console.error('Routing failed', err);
@@ -124,11 +107,19 @@ function App() {
       <h1 className="text-2xl font-bold mb-4 text-center">Campus Building Search</h1>
       <BuildingSearch onSelect={setSelectedBuilding} />
 
+      {userLocation && (
+        <p className="text-sm text-gray-600 text-center mb-2">
+          Your location: {userLocation.lat.toFixed(5)}, {userLocation.lon.toFixed(5)}
+        </p>
+      )}
+
       <MapContainer center={center} zoom={17} style={{ height: '70vh', marginTop: '1rem' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 
-        {selectedBuilding && selectedBuilding.geom && (
-          <Marker position={from3857ToWGS84(...selectedBuilding.geom.match(/[-\d.]+/g).slice(1, 3).map(Number))}>
+        {userLocation && <Marker position={[userLocation.lat, userLocation.lon]}><Popup>You</Popup></Marker>}
+
+        {selectedBuilding?.geom?.coordinates && (
+          <Marker position={[selectedBuilding.geom.coordinates[0][0][1], selectedBuilding.geom.coordinates[0][0][0]]}>
             <Popup>{selectedBuilding.name}</Popup>
           </Marker>
         )}

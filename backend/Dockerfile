@@ -1,17 +1,24 @@
-FROM node:20
+# Use official Node.js image
+FROM node:20-slim
 
-# Create app directory
+# Set working directory
 WORKDIR /usr/src/app
 
-# Install dependencies
+# Copy dependencies first for caching
 COPY package*.json ./
-RUN npm install
 
-# Copy app source
+# Install only prod dependencies
+RUN npm install --production
+
+# Add this to install the Google SDK
+RUN npm install @google/generative-ai
+
+
+# Copy all backend source
 COPY . .
 
-# Expose backend port
+# Expose port
 EXPOSE 3000
 
-# Run the app
+# Start the backend
 CMD ["node", "server.js"]
