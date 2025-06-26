@@ -22,5 +22,5 @@ React | Leaflet | Axios
 
 ### 1. Clone Repository
 ```bash
-git clone https://github.com/YOUR_USERNAME/campus-nav.git
-cd campus-nav
+git clone https://github.com/YOUR_USERNAME/Kompass.git
+cd Kompass
