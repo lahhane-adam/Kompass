@@ -30,8 +30,8 @@ const navigate = useNavigate();
         console.log('Latitude:', pos.coords.latitude);
         console.log('Longitude:', pos.coords.longitude);
         setUserLocation({
-          lat: 33.540120,
-          lon: -5.109701,
+          lat: 33.5392972,
+          lon: -5.1081985,
         });
       },
       (err) => {
