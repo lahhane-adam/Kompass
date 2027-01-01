@@ -3,7 +3,7 @@ import { Routes, Route } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import MapPage from './pages/MapPage';
-import HomePage from './pages/Homepage';
+import HomePage from './pages/HomePage';
 import SchedulePage from './pages/SchedulePage';
 function App() {
   return (

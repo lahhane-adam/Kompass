@@ -5,11 +5,13 @@ const pool = require('../db');
 const router = express.Router();
 
 // Replace with a strong secret in production
-const JWT_SECRET = 'your_jwt_secret';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) throw new Error('JWT_SECRET is not set');
 
 // --- Signup ---
 router.post('/signup', async (req, res) => {
   const { fullName, email, password } = req.body;
+  if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
   if (!email || !password || !fullName) return res.status(400).json({ error: 'Missing fields' });
 
   try {
@@ -24,7 +26,7 @@ router.post('/signup', async (req, res) => {
     );
 
     const token = jwt.sign({ userId: result.rows[0].id }, JWT_SECRET, { expiresIn: '7d' });
-    res.cookie('token', token, { httpOnly: true }).json({ token });
+    res.json({ token });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Signup failed' });
@@ -44,7 +46,7 @@ router.post('/login', async (req, res) => {
     if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
 
     const token = jwt.sign({ userId: userRes.rows[0].id }, JWT_SECRET, { expiresIn: '7d' });
-    res.cookie('token', token, { httpOnly: true }).json({ token });
+    res.json({ token });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Login failed' });

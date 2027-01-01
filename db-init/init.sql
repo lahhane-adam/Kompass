@@ -1,1 +1,24 @@
 CREATE EXTENSION IF NOT EXISTS postgis;
+
+CREATE TABLE IF NOT EXISTS buildings (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  geom geometry(Geometry, 4326) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS schedules (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  class_name TEXT NOT NULL,
+  building_id INTEGER REFERENCES buildings(id),
+  days TEXT NOT NULL,
+  time TEXT NOT NULL,
+  generated_by_bot BOOLEAN NOT NULL DEFAULT FALSE
+);

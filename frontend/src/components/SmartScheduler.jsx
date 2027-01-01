@@ -26,7 +26,7 @@ const SmartScheduler = ({ onScheduleAccepted }) => {
       const res = await fetch('/api/chatbot/ask', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
         body: JSON.stringify({ prompt: input }),
       });

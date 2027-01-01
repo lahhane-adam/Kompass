@@ -56,7 +56,7 @@ const navigate = useNavigate();
       const buildingLon = sumLon / coords.length;
       const buildingLat = sumLat / coords.length;
   
-      const url = `http://localhost:5000/route/v1/foot/${userLocation.lon},${userLocation.lat};${buildingLon},${buildingLat}?overview=full&geometries=geojson`;
+      const url = `/api/route?from=${userLocation.lon},${userLocation.lat}&to=${buildingLon},${buildingLat}`;
   
       try {
         const res = await fetch(url);

@@ -6,30 +6,38 @@ services:
     environment:
       POSTGRES_DB: osm
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: Il0vep0t4t0es
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./db-init/init.sql:/docker-entrypoint-initdb.d/20_init.sql:ro
+      - ./db-init/seed_buildings.sql:/docker-entrypoint-initdb.d/30_seed_buildings.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d osm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   backend:
     build:
       context: ./backend
     container_name: backend
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       PGHOST: db
       PGPORT: 5432
       PGUSER: postgres
-      PGPASSWORD: Il0vep0t4t0es
+      PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: osm
-    volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
-  
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      API_KEY: ${API_KEY:-}
+      OSRM_URL: http://osrm:5000
+
   frontend:
     build:
       context: ./frontend
@@ -39,17 +47,24 @@ services:
       - "80:80"
     depends_on:
       - backend
-      
+
   osrm:
     image: osrm/osrm-backend
     container_name: osrm
-    command: osrm-routed --algorithm mld /data/aui_pedestrian.osrm
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ ! -f /data/aui_pedestrian.osrm.cell_metrics ]; then
+          osrm-extract -p /opt/campus.lua /data/aui_pedestrian.osm || osrm-extract -p /opt/foot.lua /data/aui_pedestrian.osm
+          osrm-partition /data/aui_pedestrian.osrm
+          osrm-customize /data/aui_pedestrian.osrm
+        fi
+        exec osrm-routed --algorithm mld /data/aui_pedestrian.osrm
     volumes:
       - ./osm-data:/data
-    ports:
-      - "5000:5000"
-
-
+      - ./osm-data/foot.lua:/opt/campus.lua:ro
 
 volumes:
   postgres_data:
