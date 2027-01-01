@@ -18,24 +18,30 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
+const CAMPUS = { lat: 33.5392972, lon: -5.1081985 }; // fallback start point
+
 const MapPage = () => {
+  const [isFallback, setIsFallback] = useState(false);
   const [userLocation, setUserLocation] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(null);
   const [routeCoords, setRouteCoords] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
-const navigate = useNavigate();
+  const navigate = useNavigate();
+
+  // Use the real location when within 3 km of campus
+  const locate = (lat, lon) => {
+    const onCampus = lat != null && L.latLng(lat, lon).distanceTo([CAMPUS.lat, CAMPUS.lon]) < 3000;
+    setUserLocation(onCampus ? { lat, lon } : CAMPUS);
+    setIsFallback(!onCampus);
+  };
+
   useEffect(() => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        console.log('Latitude:', pos.coords.latitude);
-        console.log('Longitude:', pos.coords.longitude);
-        setUserLocation({
-          lat: 33.5392972,
-          lon: -5.1081985,
-        });
+        locate(pos.coords.latitude, pos.coords.longitude);
       },
       (err) => {
-        console.warn('Geolocation failed:', err);
+        console.warn('Geolocation failed:', err.message); locate();
       },
       { enableHighAccuracy: true }
     );
@@ -100,7 +106,7 @@ const navigate = useNavigate();
 
         {userLocation && (
           <p className="text-sm text-center text-gray-600 mt-2">
-            Your location: {userLocation.lat.toFixed(5)}, {userLocation.lon.toFixed(5)}
+            {isFallback ? "Off campus or location unavailable, starting from: " : "Your location: "}{userLocation.lat.toFixed(5)}, {userLocation.lon.toFixed(5)}
           </p>
         )}
 
