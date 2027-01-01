@@ -13,7 +13,7 @@ A web-based pedestrian navigation system for the AUI campus, with building searc
 
 Requires Docker Desktop.
 
-1. Clone the repository: `git clone https://github.com/CDL-ops/Kompass.git`
+1. Clone the repository: `git clone https://github.com/lahhane-adam/Kompass.git`
 2. Copy `.env.example` to `.env` and set your own values. `API_KEY` is a Gemini key and is optional.
 3. Run `docker compose up -d --build`
 4. Open http://localhost
